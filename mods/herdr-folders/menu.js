@@ -50,6 +50,8 @@ export function iconOf(command) {
   return `${ICONS}/${name}.svg`;
 }
 
+// A keys.json binding as Herdr's menu labels it ("cmd-shift-w": "⇧⌘W" on
+// macOS); copied from Herdr's menu mod unchanged, so later imports diff cleanly.
 function formatShortcut(keys, mac) {
   const labels = mac
     ? { control: "⌃", alt: "⌥", shift: "⇧", platform: "⌘", function: "Fn" }

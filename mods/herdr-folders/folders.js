@@ -311,6 +311,7 @@ class ItemsPopup {
 
   frame(t, id, items, top) {
     const bound = keys();
+    const mac = window()?.platform === "macos";
     return v_flex().id(id).track_focus(this.handle).size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.8)
       .on_key_down((e, cx) => {
         const next = stepSelection(this.at, items.length, e.key);
@@ -330,7 +331,7 @@ class ItemsPopup {
           .on_click(() => this.choose(item))
           .child(svg(iconOf(item.command)).size(14).flex_none().text_color(t.muted))
           .child(div().flex_1().child(item.label))
-          .child(div().text_size(11).text_color(t.dim).child(shortcutOf(bound, item.command, item.args, window()?.platform === "macos"))))));
+          .child(div().text_size(11).text_color(t.dim).child(shortcutOf(bound, item.command, item.args, mac))))));
   }
 }
 
