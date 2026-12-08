@@ -35,7 +35,7 @@ Folders is a Herdr sidebar mod. It shows Herdr's Spaces sidebar with nested fold
 
 ## Built from
 
-- Start from a clone of Herdr's `spaces` mod v0.1.15: `herdr-app do mod.clone '{"name":"spaces","as":"herdr-folders"}'`. `mod.json`: `"place": "none"`, `"title": "Folders"`, `"cloned_from": {"name": "spaces", "version": "0.1.15"}`. (This repo started from v0.1.13 and merged v0.1.14 and v0.1.15 through the `herdr-spaces` branch.)
+- Start from a clone of Herdr's `spaces` mod v0.1.21: `herdr-app do mod.clone '{"name":"spaces","as":"herdr-folders"}'`. `mod.json`: `"place": "none"`, `"title": "Folders"`, `"cloned_from": {"name": "spaces", "version": "0.1.21"}`. (This repo started from v0.1.13 and merged v0.1.14, v0.1.15 and v0.1.21 through the `herdr-spaces` branch.)
 - Layout: the sidebar block has `"mod": "herdr-folders"`.
 - `mods/herdr-folders/tree.js` is pure logic with no Herdr calls: `emptyTree`, `canMove`, `move`, `slotNear`, `insertFolder`, `deleteFolder`, `updateFolder`, `setFolded`, `isFolded`, `settle`, `rowsOf`, `isHex`, `machineAt`, `parentOf`.
 - `mods/herdr-folders/folders.js` holds loading and saving, the folder rows, drag and drop, the folder menu, and the Edit folder dialog. It opens the menu and dialog with `openOverlay({mod: "herdr-folders", kind: "popup" | "dialog", props})`.

@@ -14,7 +14,7 @@ Folders is a sidebar mod for Herdr. It is Herdr's own Spaces sidebar with nested
 - 12 shipped icons for a folder.
 - 32 preset colors in 4 rows of 8: vibrant, a little muted, more muted, and greys. You can also pick "No color" or enter a custom hex value.
 - Drag and drop to move spaces, folders and machines.
-- All else is Herdr's standard sidebar (v0.1.15): space rows, git tail, worktrees, the narrow rail and a remote machine's login guidance.
+- All else is Herdr's standard `spaces` sidebar (v0.1.21): space rows, git tail, worktrees, the narrow rail and a remote machine's login guidance.
 - Right-click a space for Herdr's space items with color swatches on top. The menus work like Herdr's: icons, key hints, ↑/↓, Enter and Esc.
 
 ## Install
@@ -22,7 +22,7 @@ Folders is a sidebar mod for Herdr. It is Herdr's own Spaces sidebar with nested
 Option 1. Copy the mod.
 
 1. Copy `mods/herdr-folders` into `~/.config/herdr-app/mods/`.
-2. Open your layout file. In the sidebar block, change `"mod"` from `"spaces"` to `"herdr-folders"`. To keep your layout as it is, clone it first and edit the clone:
+2. Open your layout file. Find the spaces block: its content is `"mod": "spaces"`, or since Herdr 0.1.19 `"mod": "sheet-side"` with `"props": {"part": "spaces"}`. Change the content to `{"mod": "herdr-folders"}`. To keep your layout as it is, clone it first and edit the clone:
    `herdr-app do layout.clone '{"name":"main","as":"main-folders"}'`
 3. Check the mod:
    `herdr-app check ~/.config/herdr-app/mods/herdr-folders`
@@ -77,4 +77,4 @@ This section is for maintainers. The `herdr-spaces` branch holds Herdr's untouch
 
 ## License
 
-herdr-folders is MIT licensed (`LICENSE`). `mods/herdr-folders/main.js` started as Herdr's spaces mod v0.1.13, with Herdr's changes up to v0.1.15 merged in, and `mods/herdr-folders/menu.js` follows Herdr's menu mod v0.1.15. Both are Apache 2.0 (`LICENSE-APACHE`, `NOTICE`).
+herdr-folders is MIT licensed (`LICENSE`). `mods/herdr-folders/main.js` started as Herdr's spaces mod v0.1.13, with Herdr's changes up to v0.1.21 merged in, and `mods/herdr-folders/menu.js` follows Herdr's menu mod v0.1.21. Both are Apache 2.0 (`LICENSE-APACHE`, `NOTICE`).

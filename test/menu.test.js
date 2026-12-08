@@ -41,16 +41,20 @@ test("iconOf: Herdr's menu icons, and one for each folder item", () => {
   assert.equal(iconOf("folder.delete"), "mods/workspace-chrome/x.svg");
 });
 
-test("shortcutOf: the global key bound to the command, else nothing", () => {
+test("shortcutOf: the global key bound to the command, as Herdr's menu labels it, else nothing", () => {
   const keys = [
     { section: "global", keys: "shift-f2", action: "space.rename" },
     { section: "terminal", keys: "ctrl-w", action: "space.close" },
     { section: "global", keys: "alt-1", action: "space.select:1" },
+    { section: "global", keys: "cmd-shift-w", action: "tab.close" },
   ];
-  assert.equal(shortcutOf(keys, "space.rename", { id: "sp1" }), "shift-f2");
-  assert.equal(shortcutOf(keys, "space.close", { id: "sp1" }), "");
-  assert.equal(shortcutOf(keys, "space.select", { index: 1 }), "alt-1");
-  assert.equal(shortcutOf(keys, "folder.new"), "");
+  assert.equal(shortcutOf(keys, "space.rename", { id: "sp1" }, true), "⇧F2");
+  assert.equal(shortcutOf(keys, "space.rename", { id: "sp1" }, false), "⇧ F2");
+  assert.equal(shortcutOf(keys, "space.close", { id: "sp1" }, true), "");
+  assert.equal(shortcutOf(keys, "space.select", { index: 1 }, true), "⌥1");
+  assert.equal(shortcutOf(keys, "space.select", { index: 1 }, false), "Alt 1");
+  assert.equal(shortcutOf(keys, "tab.close", {}, true), "⇧⌘W");
+  assert.equal(shortcutOf(keys, "folder.new", undefined, true), "");
 });
 
 test("stepSelection: up and down wrap around, other keys are not ours", () => {
