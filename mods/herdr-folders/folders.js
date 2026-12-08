@@ -9,10 +9,10 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, spaces, openOverlay, closeOverlay, theme, shared, setShared, keys, window } from "herdr";
+import { run, spaces, hc, openOverlay, closeOverlay, theme, shared, setShared, keys, window } from "herdr";
 import {
-  ROOT, DEFAULT_ICON, emptyTree, kindOf, nameOf, machineAt, isFolded, canMove, move, slotNear,
-  newSpaceSlot, insertFolder, deleteFolder, updateFolder, setFolded, settle, rowsOf, isHex,
+  ROOT, DEFAULT_ICON, FOLDER_LABEL, emptyTree, kindOf, nameOf, machineAt, isFolded, canMove, move, slotNear,
+  newSpaceSlot, insertFolder, deleteFolder, updateFolder, setFolded, adoptFolderLabels, settle, rowsOf, isHex,
 } from "./tree.js";
 import { spaceMenuItems, folderMenuItems, iconOf, shortcutOf, stepSelection } from "./menu.js";
 
@@ -102,6 +102,7 @@ export class Folders {
     this.known = { spaces: [], machines: [] };
     this.dragged = null; // the key under the pointer since the press
     this.drop = null; // { ref, index, over, side } where a release would put it
+    this.appliedLabels = new Map(); // terminal address -> last applied herdr.folder value
   }
 
   // The draw list for what exists now (see rowsOf). Keeps the settled tree for
@@ -160,6 +161,19 @@ export class Folders {
     setShared(PENDING_KEY, null);
     const tree = loadTree();
     saveTree(move(tree, `space:${fresh.id}`, pending.ref, newSpaceSlot(tree, pending.ref)));
+  }
+
+  // Files spaces whose terminals carry a `herdr.folder` label (set via `hc run`/`hc label`),
+  // then clears the label so later manual drags are not reverted.
+  adoptLabeled(currentSpaces, currentPanes, currentTerminals) {
+    if (!currentTerminals.some((t) => t.labels?.[FOLDER_LABEL]?.trim()) && !this.appliedLabels.size) return false;
+    const { tree, changed, clear, applied } = adoptFolderLabels(
+      loadTree(), currentSpaces, currentPanes, currentTerminals, this.appliedLabels,
+    );
+    this.appliedLabels = applied;
+    if (changed) saveTree(tree);
+    for (const { address, labels } of clear) hc(["label", address, ...labels.map((k) => `${k}=`)]).catch(() => {});
+    return changed;
   }
 
   // ---- rows ----

@@ -15,6 +15,7 @@
 //     (in the rail a click opens the machines settings);
 //   - ported from v0.1.21 onto the tree: the active space is scrolled into
 //     view by its top-level row (folders, machines and login notes count).
+//   - files spaces whose terminals carry a `herdr.folder` label (folders.js, tree.js).
 //
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
@@ -23,7 +24,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props } from "herdr";
+import { spaces, machines, panes, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props } from "herdr";
 import { Folders, overlayFor, openSpaceMenu } from "./folders.js";
 import { nameOf } from "./tree.js";
 
@@ -133,12 +134,14 @@ export default class Spaces extends View {
   checkNew(cx) {
     const now = Date.now();
     const sp = spaces();
+    const ps = panes();
     this.folded = this.folders.foldedMachines();
     this.folders.adoptNew(sp);
+    const filed = this.folders.adoptLabeled(sp, ps, terminals());
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    const due = this.due(now, sp, panes());
+    const due = this.due(now, sp, ps);
     if (due.size) this.refreshGit(due, cx);
-    if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
+    if (filed || sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
   }
 
   // Places whose git could have changed: new ones (a new space, a cd), where a

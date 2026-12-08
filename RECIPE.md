@@ -19,6 +19,7 @@ Folders is a Herdr sidebar mod. It shows Herdr's Spaces sidebar with nested fold
 
 - Click a folder or machine row: it folds or unfolds. The state is stored.
 - Click "+" on a folder row: the folder unfolds and a new space opens (on the folder's machine, if it has one). The first new space that appears goes at the end of that folder. The wait ends after 60 seconds.
+- Terminal label `herdr.folder`: if a space's terminal carries `herdr.folder` (folder name, slash-separated path, or id within that space's machine), Folders files the space into that folder (leaving folded folders folded) and clears the label via `hc label`. Missing folders are ignored unless `herdr.folder.create=1` (or `true`) is also set, in which case missing path segments are created under the space's machine root (skipping stale generated folder ids) and both labels are cleared.
 - Click the header button: a folder "New folder" is added after the last folder at the root. The Edit folder dialog opens.
 - Right-click a folder: a popup (236px wide, 330px high) with 32 color swatches, "New folder here", "Edit folder…", a separator, and "Delete folder".
 - Right-click a machine: the popup has "New folder here" only.
@@ -37,7 +38,7 @@ Folders is a Herdr sidebar mod. It shows Herdr's Spaces sidebar with nested fold
 
 - Start from a clone of Herdr's `spaces` mod v0.1.21: `herdr-app do mod.clone '{"name":"spaces","as":"herdr-folders"}'`. `mod.json`: `"place": "none"`, `"title": "Folders"`, `"cloned_from": {"name": "spaces", "version": "0.1.21"}`. (This repo started from v0.1.13 and merged v0.1.14, v0.1.15 and v0.1.21 through the `herdr-spaces` branch.)
 - Layout: the sidebar block has `"mod": "herdr-folders"`.
-- `mods/herdr-folders/tree.js` is pure logic with no Herdr calls: `emptyTree`, `canMove`, `move`, `slotNear`, `insertFolder`, `deleteFolder`, `updateFolder`, `setFolded`, `isFolded`, `settle`, `rowsOf`, `isHex`, `machineAt`, `parentOf`.
+- `mods/herdr-folders/tree.js` is pure logic with no Herdr calls: `emptyTree`, `canMove`, `move`, `slotNear`, `insertFolder`, `deleteFolder`, `updateFolder`, `setFolded`, `isFolded`, `findFolder`, `ensureFolder`, `adoptFolderLabels`, `settle`, `rowsOf`, `isHex`, `machineAt`, `parentOf`.
 - `mods/herdr-folders/folders.js` holds loading and saving, the folder rows, drag and drop, the folder menu, and the Edit folder dialog. It opens the menu and dialog with `openOverlay({mod: "herdr-folders", kind: "popup" | "dialog", props})`.
 - `main.js` is Herdr's spaces code with the rows drawn from `rowsOf`, the header button, machine fold state read from the tree, and drag moves the tree.
 - Store: `shared("herdr-folders")` and `setShared("herdr-folders", tree)`. Tree shape: `{version: 1, folders: {id: {name, icon, color, folded}}, children: {root: [keys], "folder:<id>": [keys], "machine:<name>": [keys]}, machines: {name: {folded}}}`. Keys: `folder:<id>`, `space:<id>`, `machine:<name>`. A remote space id is `<machine>/<id>`.
@@ -59,7 +60,7 @@ Folders is a Herdr sidebar mod. It shows Herdr's Spaces sidebar with nested fold
 - A folder color must match `#rrggbb`. The hex field ignores other text.
 - Items never cross machines. Check every drop with `canMove`, including the drop line.
 - A new space can only be filed by the pending pattern. If no new space shows in 60 seconds, it stays where Herdr puts it.
-- There is no Move to… item and no keyboard move. Drag is the only way to move.
+- There is no Move to… item and no keyboard move. Drag is the only UI way to move (terminals can also file a space once via `herdr.folder`).
 - The tree is for this computer only. Other computers do not share it.
 - Not built: tab rows, a settings menu, agent status dots, start folders, import of old folder files, per-theme colors, own icons.
 - Do not change Herdr's other layouts. Use a cloned layout (for example `main-folders`).
