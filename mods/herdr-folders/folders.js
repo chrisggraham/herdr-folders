@@ -3,13 +3,13 @@
 // The rules for where things may go live in tree.js.
 //
 // The popup row drawing and key handling (ItemsPopup) are adapted from Herdr's
-// "menu" mod v0.1.15 (https://github.com/herdrdev/herdr-app, defaults/mods/menu,
+// "menu" mod v0.1.21 (https://github.com/herdrdev/herdr-app, defaults/mods/menu,
 // Apache 2.0; see LICENSE-APACHE and NOTICE). Changed from it: the items are
 // objects, and a folder's items are added.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, spaces, openOverlay, closeOverlay, theme, shared, setShared, keys } from "herdr";
+import { run, spaces, openOverlay, closeOverlay, theme, shared, setShared, keys, window } from "herdr";
 import {
   ROOT, DEFAULT_ICON, emptyTree, kindOf, nameOf, machineAt, isFolded, canMove, move, slotNear,
   newSpaceSlot, insertFolder, deleteFolder, updateFolder, setFolded, settle, rowsOf, isHex,
@@ -330,7 +330,7 @@ class ItemsPopup {
           .on_click(() => this.choose(item))
           .child(svg(iconOf(item.command)).size(14).flex_none().text_color(t.muted))
           .child(div().flex_1().child(item.label))
-          .child(div().text_size(11).text_color(t.dim).child(shortcutOf(bound, item.command, item.args))))));
+          .child(div().text_size(11).text_color(t.dim).child(shortcutOf(bound, item.command, item.args, window()?.platform === "macos"))))));
   }
 }
 
