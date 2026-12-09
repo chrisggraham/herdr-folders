@@ -13,6 +13,9 @@ import {
   setFolded,
   updateFolder,
   isHex,
+  findFolder,
+  ensureFolder,
+  adoptFolderLabels,
 } from "../mods/herdr-folders/tree.js";
 
 // This computer: folders a (holding b and a local space) and a local space.
@@ -251,4 +254,155 @@ test("move: a drop onto a folded folder leaves it folded", () => {
 test("isHex: six hex digits after a #", () => {
   const cases = [["#a1B2c3", true], ["#000000", true], ["#abc", false], ["a1b2c3", false], ["#12345g", false], ["#1234567", false], ["", false], [null, false]];
   for (const [text, expected] of cases) assert.equal(isHex(text), expected, String(text));
+});
+
+test("findFolder: resolves by id, name, or path within the space's machine", () => {
+  const tree = sample();
+  tree.folders.a.name = "Work";
+  tree.folders.b.name = "Backend";
+  tree.folders.m.name = "Backend";
+  tree.folders.o.name = "Backend";
+
+  assert.equal(findFolder(tree, null, "Work"), "folder:a");
+  assert.equal(findFolder(tree, null, "work"), "folder:a");
+  assert.equal(findFolder(tree, null, "Backend"), "folder:b");
+  assert.equal(findFolder(tree, null, "Work/Backend"), "folder:b");
+  assert.equal(findFolder(tree, null, " / work / backend / "), "folder:b");
+  assert.equal(findFolder(tree, null, "b"), "folder:b");
+
+  // Remote machines resolve only their own folders, never local or other machines'.
+  assert.equal(findFolder(tree, "dev", "Backend"), "folder:m");
+  assert.equal(findFolder(tree, "dev", "m"), "folder:m");
+  assert.equal(findFolder(tree, "dev", "Work"), null);
+  assert.equal(findFolder(tree, "dev", "a"), null);
+  assert.equal(findFolder(tree, "dev", "o"), null);
+  assert.equal(findFolder(tree, "other", "Backend"), "folder:o");
+
+  // Invalid or missing targets return null.
+  assert.equal(findFolder(tree, null, ""), null);
+  assert.equal(findFolder(tree, null, "/"), null);
+  assert.equal(findFolder(tree, null, null), null);
+  assert.equal(findFolder(tree, "dev", "Missing"), null);
+  assert.equal(findFolder(tree, null, "Work/Missing"), null);
+});
+
+test("findFolder: top-level and exact-case matches win, and nested machines stay isolated", () => {
+  let tree = sample();
+  tree.folders.a.name = "Work";
+  tree.folders.b.name = "Backend";
+  tree = insertFolder(tree, "root", "top", "Backend");
+  tree = move(tree, "machine:dev", "folder:a", 0);
+  tree.folders.m.name = "RemoteOnly";
+
+  // Top-level "Backend" beats nested "Work/Backend"; path still reaches nested one.
+  assert.equal(findFolder(tree, null, "Backend"), "folder:top");
+  assert.equal(findFolder(tree, null, "Work/Backend"), "folder:b");
+  // Local search never crosses into machine:dev even when machine:dev is inside folder:a.
+  assert.equal(findFolder(tree, null, "RemoteOnly"), null);
+  assert.equal(findFolder(tree, null, "Work/RemoteOnly"), null);
+  // Remote search on dev still finds its own folder when machine:dev is inside folder:a.
+  assert.equal(findFolder(tree, "dev", "RemoteOnly"), "folder:m");
+
+  // Exact case wins over case-insensitive match.
+  tree = insertFolder(tree, "machine:dev", "m2", "api");
+  tree = insertFolder(tree, "machine:dev", "m3", "API");
+  assert.equal(findFolder(tree, "dev", "API"), "folder:m3");
+  assert.equal(findFolder(tree, "dev", "api"), "folder:m2");
+});
+
+test("ensureFolder: reuses existing folders and creates missing path segments in machine scope", () => {
+  const tree = sample();
+  tree.folders.a.name = "Work";
+  tree.folders.m.name = "Backend";
+  let seq = 0;
+  const nextId = () => `new${++seq}`;
+
+  // Existing folder is reused without changing the tree.
+  const reused = ensureFolder(tree, "dev", "Backend", nextId);
+  assert.equal(reused.key, "folder:m");
+  assert.equal(reused.tree, tree);
+  assert.equal(seq, 0);
+
+  // Missing nested segment reuses existing parent segment.
+  const nested = ensureFolder(tree, "dev", "Backend/PR-42", nextId);
+  assert.equal(nested.key, "folder:new1");
+  assert.equal(nested.tree.folders.new1.name, "PR-42");
+  assert.deepEqual(nested.tree.children["folder:m"], ["folder:new1", "space:dev/r2"]);
+
+  // Completely new multi-segment path creates every segment under the machine's root.
+  const created = ensureFolder(tree, "dev", "Tasks/PR-99", nextId);
+  assert.equal(created.key, "folder:new3");
+  assert.equal(created.tree.folders.new2.name, "Tasks");
+  assert.equal(created.tree.folders.new3.name, "PR-99");
+  assert.deepEqual(created.tree.children["machine:dev"], ["folder:m", "folder:new2", "space:dev/r1"]);
+  assert.deepEqual(created.tree.children["folder:new2"], ["folder:new3"]);
+
+  // Empty, slash-only, or stale generated folder IDs do not create folders.
+  assert.equal(ensureFolder(tree, null, "/", nextId).key, null);
+  assert.equal(ensureFolder(tree, "dev", "fmn4x9k2ab12", nextId).key, null);
+  // Normal folder names starting with "f" are still created.
+  assert.equal(ensureFolder(tree, "dev", "frontend", nextId).key, "folder:new4");
+});
+
+test("adoptFolderLabels: moves labeled spaces once, skips already-placed and unknown, and resets when cleared", () => {
+  const tree = sample();
+  tree.folders.m.name = "Backend";
+  tree.folders.m.folded = true;
+  const spaces = [{ id: "dev/r1", machine: "dev", tabs: [{ id: "dev/t1" }] }];
+  const panes = [{ tab: "dev/t1", terminal: "dev/t12" }];
+  const terms = [{ address: "dev/t12", labels: { "herdr.folder": "Backend" } }];
+
+  const first = adoptFolderLabels(tree, spaces, panes, terms);
+  assert.equal(first.changed, true);
+  assert.deepEqual(first.clear, [{ address: "dev/t12", labels: ["herdr.folder"] }]);
+  assert.deepEqual(first.tree.children["folder:m"], ["space:dev/r2", "space:dev/r1"]);
+  assert.deepEqual(first.tree.children["machine:dev"], ["folder:m"]);
+  assert.equal(first.tree.folders.m.folded, true);
+
+  // Before hc label clears it, a manual drag away must not be undone by the stale label.
+  const dragged = move(first.tree, "space:dev/r1", "machine:dev", Infinity);
+  const second = adoptFolderLabels(dragged, spaces, panes, terms, first.applied);
+  assert.equal(second.changed, false);
+  assert.deepEqual(second.clear, []);
+  assert.deepEqual(second.tree.children["machine:dev"], ["folder:m", "space:dev/r1"]);
+
+  // Once the label is cleared, applied tracking prunes so a future label works again.
+  const cleared = adoptFolderLabels(second.tree, spaces, panes, [{ address: "dev/t12", labels: {} }], second.applied);
+  assert.equal(cleared.applied.size, 0);
+  const again = adoptFolderLabels(cleared.tree, spaces, panes, terms, cleared.applied);
+  assert.equal(again.changed, true);
+  assert.deepEqual(again.clear, [{ address: "dev/t12", labels: ["herdr.folder"] }]);
+
+  // Already inside the target folder: no reorder, still clears the label.
+  const already = adoptFolderLabels(again.tree, spaces, panes, terms, new Map());
+  assert.equal(already.changed, false);
+  assert.deepEqual(already.clear, [{ address: "dev/t12", labels: ["herdr.folder"] }]);
+
+  // Unknown folder name without opt-in create: leaves tree and label untouched.
+  const missing = adoptFolderLabels(tree, spaces, panes, [{ address: "dev/t12", labels: { "herdr.folder": "Nope", "herdr.folder.create": "0" } }]);
+  assert.equal(missing.changed, false);
+  assert.deepEqual(missing.clear, []);
+  assert.equal(missing.applied.size, 0);
+});
+
+test("adoptFolderLabels: opt-in herdr.folder.create=1 creates missing folders and clears both labels", () => {
+  const tree = sample();
+  tree.folders.m.name = "Backend";
+  const spaces = [{ id: "dev/r1", machine: "dev", tabs: [{ id: "dev/t1" }] }];
+  const panes = [{ tab: "dev/t1", terminal: "dev/t12" }];
+  let seq = 0;
+  const nextId = () => `f${++seq}`;
+
+  const res = adoptFolderLabels(
+    tree,
+    spaces,
+    panes,
+    [{ address: "dev/t12", labels: { "herdr.folder": "Backend/PR-123", "herdr.folder.create": "1" } }],
+    new Map(),
+    nextId,
+  );
+  assert.equal(res.changed, true);
+  assert.equal(res.tree.folders.f1.name, "PR-123");
+  assert.deepEqual(res.tree.children["folder:f1"], ["space:dev/r1"]);
+  assert.deepEqual(res.clear, [{ address: "dev/t12", labels: ["herdr.folder", "herdr.folder.create"] }]);
 });
