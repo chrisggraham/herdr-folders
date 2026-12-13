@@ -74,6 +74,7 @@ This section is for maintainers. The `herdr-spaces` branch holds Herdr's untouch
 
 - `npm test` runs `node --test`. There are no dependencies.
 - `herdr-app check mods/herdr-folders` checks the mod.
+- To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
