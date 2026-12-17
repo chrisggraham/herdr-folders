@@ -42,7 +42,7 @@ Option 2. Give your Herdr agent the URL of this repo. It installs the mod from t
 | Delete folder | Right-click a folder, then "Delete folder" | The contents move to the parent folder, at the place of the deleted folder. No space closes. |
 | Fold or unfold | Click a folder or machine row | The state is stored in the tree. |
 | New space in a folder | "+" on a folder row | The folder unfolds. A new space opens, and it goes in that folder. |
-| Move | Drag a space, folder or machine onto a folder, or between rows | A drop line shows only where the drop is allowed. Drag is the only way to move. |
+| Move | Drag a space, folder or machine onto a folder, or between rows | A drop line shows only where the drop is allowed. Spaces can also be filed via `herdr.folder` terminal labels (see below). |
 
 The space right-click menu has Herdr's items (Rename, the worktree items, Close) and the 32 color swatches.
 
@@ -61,6 +61,20 @@ In a narrow sidebar (Herdr's rail, under 160px) a folder shows only its tile, an
 ## Where folders are stored
 
 The tree is in Herdr shared state, under the key `herdr-folders`. Herdr saves shared state to disk. There is one tree for each computer. Other computers do not see it.
+
+## From herdr-core (`hc`)
+
+Set the `herdr.folder` terminal label to file a space into an existing folder on that terminal's machine (by folder name, slash-separated path like `Work/Backend`, or folder id):
+
+```sh
+hc run --bg --keep --no-parent \
+  --label herdr.space=sp... \
+  --label herdr.tab=tb... \
+  --label herdr.folder=Backend \
+  -- claude
+```
+
+Or move an existing space's terminal with `hc label <t> herdr.folder=Backend`. To create missing folders (or nested path segments like `Backend/PR-123`) on the fly, opt in with `--label herdr.folder.create=1`. Once Folders files the space, it clears `herdr.folder` (and `herdr.folder.create`, if set) from the terminal so later manual drags stay put.
 
 ## Updating from Herdr
 

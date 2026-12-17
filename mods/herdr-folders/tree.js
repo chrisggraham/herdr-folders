@@ -10,6 +10,9 @@
 
 export const ROOT = "root";
 export const DEFAULT_ICON = "mods/workspace-chrome/folder.svg";
+export const FOLDER_LABEL = "herdr.folder";
+export const FOLDER_CREATE_LABEL = "herdr.folder.create";
+const GENERATED_FOLDER_ID = /^f(?=.*\d)[a-z0-9]{10,12}$/;
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -178,6 +181,146 @@ export function setFolded(tree, key, folded) {
 export function isFolded(tree, key) {
   if (kindOf(key) === "folder") return tree.folders[nameOf(key)]?.folded === true;
   return tree.machines[nameOf(key)]?.folded === true;
+}
+
+function folderChildren(tree, ref) {
+  return (tree.children[ref] ?? []).filter((k) => kindOf(k) === "folder" && nameOf(k) in tree.folders);
+}
+
+function matchFolder(tree, keys, target) {
+  const exact = keys.find((k) => tree.folders[nameOf(k)].name === target);
+  if (exact) return exact;
+  const lower = target.toLowerCase();
+  return keys.find((k) => tree.folders[nameOf(k)].name.toLowerCase() === lower) ?? null;
+}
+
+function defaultFolderId(tree) {
+  let id;
+  do id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  while (id in tree.folders);
+  return id;
+}
+
+// Resolves a folder key in `machine`'s scope by id, slash-separated path, or name.
+export function findFolder(tree, machine, query) {
+  if (typeof query !== "string") return null;
+  const raw = query.trim();
+  if (!raw) return null;
+  const scope = machine || null;
+  if (raw in tree.folders && machineAt(tree, `folder:${raw}`) === scope) return `folder:${raw}`;
+
+  const start = homeOf(scope);
+  if (raw.includes("/")) {
+    const parts = raw.split("/").map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return null;
+    let ref = start;
+    for (const part of parts) {
+      ref = matchFolder(tree, folderChildren(tree, ref), part);
+      if (!ref) return null;
+    }
+    return ref;
+  }
+
+  // Single name: BFS from the machine's root so top-level matches win over deeper ones.
+  const ordered = [];
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length) {
+    const ref = queue.shift();
+    for (const key of folderChildren(tree, ref)) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ordered.push(key);
+      queue.push(key);
+    }
+  }
+  if (scope === null) {
+    for (const id of Object.keys(tree.folders)) {
+      const key = `folder:${id}`;
+      if (!seen.has(key) && machineAt(tree, key) === null) ordered.push(key);
+    }
+  }
+  return matchFolder(tree, ordered, raw);
+}
+
+// Resolves a folder in `machine`'s scope or creates missing path segments under the machine's root.
+export function ensureFolder(tree, machine, query, nextId = defaultFolderId) {
+  const existing = findFolder(tree, machine, query);
+  if (existing) return { tree, key: existing };
+  if (typeof query !== "string") return { tree, key: null };
+  const raw = query.trim();
+  if (!raw || GENERATED_FOLDER_ID.test(raw)) return { tree, key: null };
+  const parts = raw.split("/").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return { tree, key: null };
+  let next = tree;
+  let ref = homeOf(machine || null);
+  for (const part of parts) {
+    const found = matchFolder(next, folderChildren(next, ref), part);
+    if (found) {
+      ref = found;
+    } else {
+      const id = nextId(next);
+      next = insertFolder(next, ref, id, part);
+      ref = `folder:${id}`;
+    }
+  }
+  return { tree: next, key: ref };
+}
+
+const isTruthyLabel = (value) => value === "1" || value?.toLowerCase() === "true";
+
+// Applies `herdr.folder` terminal labels onto the tree once per terminal+value.
+// When `herdr.folder.create=1` (or `true`) is also set, missing folders/paths are created.
+// Returns `{ tree, changed, clear, applied }` where `clear` lists `{ address, labels }`
+// to remove from herdr-core.
+export function adoptFolderLabels(tree, spaces, panes, terminals, applied = new Map(), nextId = defaultFolderId) {
+  const byTab = new Map();
+  for (const s of spaces) for (const tab of s.tabs ?? []) byTab.set(tab.id, s);
+  const byAddr = new Map();
+  for (const t of terminals) byAddr.set(t.address, t);
+
+  const nextApplied = new Map(applied);
+  const seen = new Set();
+  const clear = [];
+  let next = tree;
+  let changed = false;
+
+  for (const p of panes) {
+    if (!p.terminal) continue;
+    const s = byTab.get(p.tab);
+    if (!s) continue;
+    const labels = byAddr.get(p.terminal)?.labels;
+    const raw = labels?.[FOLDER_LABEL]?.trim();
+    if (!raw) continue;
+    seen.add(p.terminal);
+    const create = isTruthyLabel(labels?.[FOLDER_CREATE_LABEL]?.trim());
+    const token = `${raw}\0${create ? "1" : "0"}`;
+    if (nextApplied.get(p.terminal) === token) continue;
+    let ref;
+    if (create) {
+      const ensured = ensureFolder(next, s.machine ?? null, raw, nextId);
+      if (ensured.tree !== next) {
+        next = ensured.tree;
+        changed = true;
+      }
+      ref = ensured.key;
+    } else {
+      ref = findFolder(next, s.machine ?? null, raw);
+    }
+    if (!ref) continue;
+    const key = `space:${s.id}`;
+    if (!(next.children[ref] ?? []).includes(key)) {
+      next = move(next, key, ref, newSpaceSlot(next, ref));
+      changed = true;
+    }
+    nextApplied.set(p.terminal, token);
+    const toClear = [FOLDER_LABEL];
+    if (FOLDER_CREATE_LABEL in labels) toClear.push(FOLDER_CREATE_LABEL);
+    clear.push({ address: p.terminal, labels: toClear });
+  }
+
+  for (const addr of nextApplied.keys()) if (!seen.has(addr)) nextApplied.delete(addr);
+  return { tree: next, changed, clear, applied: nextApplied };
 }
 
 // ---- drawing ----
